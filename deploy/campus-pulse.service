@@ -1,0 +1,29 @@
+[Unit]
+Description=Campus Pulse application
+After=network.target
+
+[Service]
+Type=simple
+User=campus-pulse
+Group=campus-pulse
+WorkingDirectory=/opt/campus-pulse
+EnvironmentFile=/etc/campus-pulse/campus-pulse.env
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOST=127.0.0.1
+Environment=TRUST_PROXY=loopback
+Environment=DATABASE_PATH=/var/lib/campus-pulse/campus_pulse.db
+Environment=UPLOAD_DIR=/var/lib/campus-pulse/uploads
+ExecStart=/usr/bin/node /opt/campus-pulse/dist-server/server.js
+Restart=on-failure
+RestartSec=5
+UMask=0077
+StateDirectory=campus-pulse
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ReadWritePaths=/var/lib/campus-pulse
+
+[Install]
+WantedBy=multi-user.target

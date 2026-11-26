@@ -2,6 +2,13 @@ export type PostType = "event" | "lost_found";
 export type SortMethod = "nearest" | "farthest" | "reg_closes_soon";
 export type EventCategory = "technical" | "cultural" | "sports" | "other";
 export type EventMode = "online" | "offline" | "both";
+export type AuthRole = "admin" | "club";
+
+export interface AuthUser {
+  id: string;
+  role: AuthRole;
+  name?: string;
+}
 
 export interface Post {
   id: number;
@@ -20,6 +27,7 @@ export interface Post {
   authorEmail: string;
   createdAt: string;
   completedAt?: string;
+  ownerClubId?: string;
   category?: EventCategory;
   mode?: EventMode;
 }

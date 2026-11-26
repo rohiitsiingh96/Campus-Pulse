@@ -1,0 +1,20 @@
+[Unit]
+Description=Back up Campus Pulse SQLite database
+After=campus-pulse.service
+
+[Service]
+Type=oneshot
+User=campus-pulse
+Group=campus-pulse
+WorkingDirectory=/opt/campus-pulse
+EnvironmentFile=/etc/campus-pulse/campus-pulse.env
+Environment=DATABASE_PATH=/var/lib/campus-pulse/campus_pulse.db
+Environment=BACKUP_DIR=/var/lib/campus-pulse/backups
+ExecStart=/usr/bin/node /opt/campus-pulse/scripts/backup-database.mjs
+UMask=0077
+StateDirectory=campus-pulse
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ReadWritePaths=/var/lib/campus-pulse

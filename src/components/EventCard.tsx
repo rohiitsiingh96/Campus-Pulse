@@ -51,6 +51,8 @@ export const EventCard: React.FC<EventCardProps> = ({ event, onViewDetails }) =>
         <img 
           src={event.poster || `https://picsum.photos/seed/${event.id}/800/500`} 
           alt={event.title}
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
           referrerPolicy="no-referrer"
         />

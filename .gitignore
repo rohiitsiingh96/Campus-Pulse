@@ -1,7 +1,13 @@
 node_modules/
 build/
 dist/
+dist-server/
+uploads/
+backups/
 coverage/
+/campus_pulse.db
+/campus_pulse.db-shm
+/campus_pulse.db-wal
 .DS_Store
 *.log
 .env*

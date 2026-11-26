@@ -3,6 +3,8 @@ import { io } from "socket.io-client";
 import { AdminDashboard } from "./components/AdminDashboard";
 import { ClubDashboard } from "./components/ClubDashboard";
 import { LostFoundIndicator } from "./components/LostFoundIndicator";
+import { StaffLoginModal } from "./components/StaffLoginModal";
+import type { AuthRole, AuthUser } from "./types";
 import { 
   Plus, 
   Calendar, 
@@ -32,7 +34,7 @@ import {
   ArrowRight
 } from "lucide-react";
 import { format, isAfter, isBefore, parseISO, intervalToDuration, addDays, subDays } from "date-fns";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence } from "framer-motion";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -54,8 +56,10 @@ const downloadImage = async (imageUrl: string, fileName: string) => {
     const link = document.createElement('a');
     link.download = `${fileName.replace(/\s+/g, '_')}_poster.png`;
 
-    // Handle Data URLs directly
-    if (imageUrl.startsWith('data:')) {
+    if (/^data:/i.test(imageUrl)) {
+      if (!/^data:image\/(?:jpeg|png|webp);base64,/i.test(imageUrl)) {
+        throw new Error("Unsupported poster data URL.");
+      }
       link.href = imageUrl;
       document.body.appendChild(link);
       link.click();
@@ -63,29 +67,25 @@ const downloadImage = async (imageUrl: string, fileName: string) => {
       return;
     }
 
-    // Handle remote URLs
-    try {
-      const response = await fetch(imageUrl, {
-        mode: 'cors', // Try CORS first
-      });
-      if (!response.ok) throw new Error('Fetch failed');
-      
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      link.href = url;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-    } catch (fetchErr) {
-      console.warn("Fetch download failed, trying direct link...", fetchErr);
-      // Fallback: Open in new tab if fetch fails (e.g. CORS)
-      window.open(imageUrl, '_blank');
+    const url = new URL(imageUrl, window.location.origin);
+    const isSameOrigin = url.origin === window.location.origin;
+    if ((!isSameOrigin && url.protocol !== "https:") || url.username || url.password) {
+      throw new Error("Poster URL is not safe to download.");
     }
+
+    const response = await fetch(url.href, { mode: "cors" });
+    if (!response.ok) throw new Error("Poster download failed.");
+
+    const blob = await response.blob();
+    const objectUrl = window.URL.createObjectURL(blob);
+    link.href = objectUrl;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(objectUrl);
   } catch (err) {
     console.error("Failed to download image", err);
-    alert("Failed to download image. Opening in new tab instead.");
-    window.open(imageUrl, '_blank');
+    alert("Unable to download this poster. Try again or open the image preview.");
   }
 };
 
@@ -147,6 +147,7 @@ interface Post {
   status?: "lost" | "found" | "completed";
   contactNumber?: string;
   authorEmail: string;
+  ownerClubId?: string;
   createdAt: string;
   completedAt?: string;
   isPinned?: number;
@@ -284,7 +285,16 @@ const RegistrationCountdown = ({ deadline }: { deadline: string }) => {
   );
 };
 
-const Sidebar = ({ isOpen, onClose, userEmail, setIsAdminOpen }: { isOpen: boolean; onClose: () => void; userEmail: string; setIsAdminOpen: (open: boolean) => void }) => {
+interface SidebarProps {
+  isOpen: boolean;
+  onClose: () => void;
+  authUser: AuthUser | null;
+  onLogin: (role: AuthRole) => void;
+  onOpenDashboard: () => void;
+  onLogout: () => void;
+}
+
+const Sidebar = ({ isOpen, onClose, authUser, onLogin, onOpenDashboard, onLogout }: SidebarProps) => {
   return (
     <AnimatePresence>
     {isOpen && (
@@ -354,25 +364,51 @@ const Sidebar = ({ isOpen, onClose, userEmail, setIsAdminOpen }: { isOpen: boole
                     </a>
                   </div>
                 </div>
-                {userEmail === "admin@cuchd.in" && (
-                  <button
-                    onClick={() => setIsAdminOpen(true)}
-                    className="mt-6 w-full flex items-center justify-center gap-2 rounded-xl bg-red-100 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/40 transition-all p-3 text-sm font-bold"
-                    title="Admin Dashboard"
-                  >
-                    <AlertTriangle className="w-5 h-5" />
-                    Admin Dashboard
-                  </button>
-                )}
-                {userEmail === "csquare@cuchd.in" && (
-                  <button
-                    onClick={() => setIsAdminOpen(true)}
-                    className="mt-6 w-full flex items-center justify-center gap-2 rounded-md bg-cu-red text-white hover:opacity-90 transition-all p-3 text-sm font-bold shadow-lg shadow-cu-red/20"
-                    title="Club Dashboard"
-                  >
-                    <ShieldCheck className="w-5 h-5" />
-                    Club Dashboard
-                  </button>
+                {authUser ? (
+                  <>
+                    <p className="mt-6 text-center text-xs font-bold uppercase tracking-wider text-slate-400">
+                      Signed in as {authUser.id}
+                    </p>
+                    <button
+                      onClick={() => {
+                        onOpenDashboard();
+                        onClose();
+                      }}
+                      className="mt-3 w-full flex items-center justify-center gap-2 rounded-md bg-cu-red text-white hover:opacity-90 transition-all p-3 text-sm font-bold shadow-lg shadow-cu-red/20"
+                    >
+                      {authUser.role === "admin" ? <AlertTriangle className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
+                      {authUser.role === "admin" ? "Admin Dashboard" : "Club Dashboard"}
+                    </button>
+                    <button
+                      onClick={onLogout}
+                      className="mt-2 w-full rounded-md border border-slate-200 p-3 text-sm font-bold text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    >
+                      Sign out
+                    </button>
+                  </>
+                ) : (
+                  <div className="mt-6 space-y-3">
+                    <button
+                      onClick={() => {
+                        onLogin("admin");
+                        onClose();
+                      }}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-red-100 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/40 transition-all p-3 text-sm font-bold"
+                    >
+                      <AlertTriangle className="w-5 h-5" />
+                      Admin Login
+                    </button>
+                    <button
+                      onClick={() => {
+                        onLogin("club");
+                        onClose();
+                      }}
+                      className="w-full flex items-center justify-center gap-2 rounded-md bg-cu-red text-white hover:opacity-90 transition-all p-3 text-sm font-bold shadow-lg shadow-cu-red/20"
+                    >
+                      <ShieldCheck className="w-5 h-5" />
+                      Club Login
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -424,6 +460,8 @@ const PostCard = ({ post, onClick, onReportClick }: { post: Post; onClick: () =>
             <img 
               src={post.poster} 
               alt={post.title} 
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
               referrerPolicy="no-referrer"
             />
@@ -569,6 +607,8 @@ export default function App() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [loginRole, setLoginRole] = useState<AuthRole | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [selectedPost, setSelectedPost] = useState<Post | null>(null);
   const [isPosterModalOpen, setIsPosterModalOpen] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
@@ -615,6 +655,41 @@ export default function App() {
     }
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session")
+      .then(async response => {
+        if (!response.ok) throw new Error("Unable to check the sign-in session.");
+        return response.json();
+      })
+      .then(data => {
+        if (active) setAuthUser(data.user as AuthUser | null);
+      })
+      .catch(error => console.error("Failed to load sign-in session:", error));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleAuthenticated = (user: AuthUser) => {
+    setAuthUser(user);
+    setLoginRole(null);
+    setIsAdminOpen(true);
+  };
+
+  const handleLogout = async () => {
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) throw new Error("Sign-out failed.");
+      setAuthUser(null);
+      setIsAdminOpen(false);
+      setIsSidebarOpen(false);
+    } catch (error) {
+      console.error("Failed to sign out:", error);
+      setNotification("Could not sign out. Please try again.");
+    }
+  };
 
   // Form State
   const [formData, setFormData] = useState<Partial<Post>>({
@@ -713,7 +788,7 @@ export default function App() {
       const res = await fetch(`/api/posts/${postId}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "completed", userEmail }),
+        body: JSON.stringify({ status: "completed" }),
       });
       if (res.ok) {
         setNotification("Event marked as completed!");
@@ -1136,8 +1211,10 @@ export default function App() {
         <Sidebar 
           isOpen={isSidebarOpen} 
           onClose={() => setIsSidebarOpen(false)} 
-          userEmail={userEmail}
-          setIsAdminOpen={setIsAdminOpen}
+          authUser={authUser}
+          onLogin={setLoginRole}
+          onOpenDashboard={() => setIsAdminOpen(true)}
+          onLogout={handleLogout}
         />
 
         {reportPostId && (
@@ -1774,13 +1851,16 @@ export default function App() {
               </div>
               {selectedPost.type === "event" && (
                 <div className="flex flex-col sm:flex-row gap-3">
-                  {selectedPost.status !== "completed" && (userEmail === "admin@cuchd.in" || userEmail === "csquare@cuchd.in" || userEmail === selectedPost.authorEmail) && (
+                  {selectedPost.status !== "completed" && (
+                    (authUser?.role === "admin" ||
+                      (authUser?.role === "club" && selectedPost.type === "event" && selectedPost.ownerClubId === authUser.id)) && (
                     <button
                       onClick={() => handleMarkAsCompleted(selectedPost.id)}
                       className="flex-1 px-8 py-3 rounded-xl font-bold bg-emerald-100 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-200 dark:hover:bg-emerald-900/40 transition-all text-center"
                     >
                       Mark as Completed
                     </button>
+                    )
                   )}
                   <a 
                     href={selectedPost.registrationLink} 
@@ -1812,15 +1892,19 @@ export default function App() {
 
       {/* Admin Dashboard */}
       {isAdminOpen && (
-        (() => {
-          try {
-            return sessionStorage.getItem("campus_pulse_user_type") === "club" ? 
-              <ClubDashboard onClose={() => setIsAdminOpen(false)} /> :
-              <AdminDashboard onClose={() => setIsAdminOpen(false)} />;
-          } catch (e) {
-            return <AdminDashboard onClose={() => setIsAdminOpen(false)} />;
-          }
-        })()
+        authUser?.role === "club" ? (
+          <ClubDashboard name={authUser.name} onClose={() => setIsAdminOpen(false)} onLogout={handleLogout} />
+        ) : authUser?.role === "admin" ? (
+          <AdminDashboard onClose={() => setIsAdminOpen(false)} onLogout={handleLogout} />
+        ) : null
+      )}
+
+      {loginRole && (
+        <StaffLoginModal
+          role={loginRole}
+          onClose={() => setLoginRole(null)}
+          onAuthenticated={handleAuthenticated}
+        />
       )}
 
       {/* Toasts */}
