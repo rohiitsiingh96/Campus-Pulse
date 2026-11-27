@@ -18,8 +18,9 @@ import { deleteStoredPoster, InvalidPosterError, storePoster } from "./server/po
 dotenv.config();
 
 const projectRoot = process.cwd();
-const databasePath = path.resolve(process.env.DATABASE_PATH ?? path.join(projectRoot, "campus_pulse.db"));
-const uploadDir = path.resolve(process.env.UPLOAD_DIR ?? path.join(projectRoot, "uploads"));
+const vercelDataDir = process.env.VERCEL ? "/tmp/campus-pulse" : projectRoot;
+const databasePath = path.resolve(process.env.DATABASE_PATH ?? path.join(vercelDataDir, "campus_pulse.db"));
+const uploadDir = path.resolve(process.env.UPLOAD_DIR ?? path.join(vercelDataDir, "uploads"));
 let db: any;
 
 const initializeDb = (database: any) => {
@@ -254,7 +255,13 @@ function deletePostForUser(postId: string, user: AuthUser): boolean {
   return true;
 }
 
-async function startServer() {
+let cachedApp: express.Express | null = null;
+
+async function startServer(listen: boolean = true): Promise<express.Express> {
+  if (cachedApp) {
+    return cachedApp;
+  }
+
   console.log('Starting server...');
   console.log('NODE_ENV:', process.env.NODE_ENV);
   const app = express();
@@ -807,11 +814,21 @@ async function startServer() {
     });
   }
 
-  const PORT = Number(process.env.PORT ?? 3000);
-  const host = process.env.HOST ?? (isProduction ? "127.0.0.1" : "0.0.0.0");
-  httpServer.listen(PORT, host, () => {
-    console.log(`Server running on http://${host}:${PORT}`);
-  });
+  cachedApp = app;
+  if (listen) {
+    const PORT = Number(process.env.PORT ?? 3000);
+    const host = process.env.HOST ?? (isProduction ? "127.0.0.1" : "0.0.0.0");
+    httpServer.listen(PORT, host, () => {
+      console.log(`Server running on http://${host}:${PORT}`);
+    });
+  }
+  return app;
 }
 
-startServer();
+export async function createServerApp(): Promise<express.Express> {
+  return startServer(false);
+}
+
+if (!process.env.VERCEL) {
+  void startServer(true);
+}

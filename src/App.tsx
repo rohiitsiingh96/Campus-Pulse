@@ -1375,9 +1375,14 @@ export default function App() {
       {/* Footer */}
       <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-t border-slate-200/50 dark:border-slate-800/50 mt-12">
         <div className="flex flex-col items-center justify-center gap-0 text-slate-400">
-          <p className="text-[8px] sm:text-[10px] font-black uppercase tracking-[0.3em] text-center leading-relaxed whitespace-nowrap">
-            Engineered by Prompts, Elevated by Intellect.
-          </p>
+          <a
+            href="https://hatrabbits.com/wp-content/uploads/2017/01/random.jpg"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[8px] sm:text-[10px] font-black uppercase tracking-[0.3em] text-center leading-relaxed whitespace-nowrap hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+          >
+            Buy me a BMW
+          </a>
           <div className="flex items-center gap-4">
             <div className="h-[1px] w-8 bg-slate-200 dark:bg-slate-800" />
             <div className="w-1.5 h-1.5 rounded-full bg-cu-red/20" />
