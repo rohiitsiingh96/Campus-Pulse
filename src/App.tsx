@@ -1376,7 +1376,7 @@ export default function App() {
       <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-t border-slate-200/50 dark:border-slate-800/50 mt-12">
         <div className="flex flex-col items-center justify-center gap-0 text-slate-400">
           <a
-            href="https://hatrabbits.com/wp-content/uploads/2017/01/random.jpg"
+            href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTmrTQ2qq-tkqhtmcmlCz3FnNBx_7-M2iO7YjKM1qtiGOXonWLaFUi-H_kN&s=10"
             target="_blank"
             rel="noopener noreferrer"
             className="text-[8px] sm:text-[10px] font-black uppercase tracking-[0.3em] text-center leading-relaxed whitespace-nowrap hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
